@@ -81,8 +81,8 @@ Make sure you have python 3.11+ installed.
 
 1. **Clone the Repository:**
    ```bash
-   git clone https://github.com/your-username/Emotion-Detection-System.git
-   cd Emotion-Detection-System
+   git clone https://github.com/Kris-Zar/Emotion-Detection-System-.git
+   cd Emotion-Detection-System-
    ```
 
 2. **Create a Virtual Environment:**
