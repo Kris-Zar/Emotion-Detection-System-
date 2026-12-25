@@ -1,194 +1,127 @@
-# MoodWave 🌊 — Multimodal Emotion Detection System
+<div align="center">
 
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688.svg?style=flat&logo=FastAPI&logoColor=white)](https://fastapi.tiangolo.com/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.12+-FF6F00.svg?style=flat&logo=TensorFlow&logoColor=white)](https://www.tensorflow.org/)
-[![Librosa](https://img.shields.io/badge/Librosa-audio-lightgrey.svg)](https://librosa.org/)
-[![Docker](https://img.shields.io/badge/Docker-container-blue.svg?style=flat&logo=Docker&logoColor=white)](https://www.docker.com/)
+# 🌊 MoodWave
 
-**MoodWave** is a real-time, web-based multimodal speech and text emotion recognition system. By combining acoustic feature extraction via Convolutional Neural Networks (CNN) with real-time text sentiment correction, MoodWave detects emotional states, recommends coping actions, and dynamically fetches mood-matching music from YouTube.
+**What happens when your words and your tone disagree?**
 
-🔗 **Official Web App / Live Demo:** [MoodWave on Hugging Face Spaces](https://huggingface.co/spaces/Atharv-Parth/Emotion-Detection-System)
+[![Try MoodWave](https://img.shields.io/badge/▶_Try_MoodWave-B9FC7A?style=for-the-badge&logo=huggingface&logoColor=10192F)](https://huggingface.co/spaces/Atharv-Parth/Emotion-Detection-System)
+[![Python](https://img.shields.io/badge/Python-3.11-153258?style=for-the-badge&logo=python)](#run-locally)
+[![TensorFlow](https://img.shields.io/badge/TensorFlow-CNN-24386A?style=for-the-badge&logo=tensorflow)](api.py)
+[![FastAPI](https://img.shields.io/badge/FastAPI-10192F?style=for-the-badge&logo=fastapi)](#api-guide)
 
----
+[Try an experiment](#one-sentence-two-deliveries) · [Architecture](#from-speech-to-a-label) · [API](#api-guide) · [Local setup](#run-locally)
 
-## 🚀 Key Features
+</div>
 
-*   🎙️ **Real-Time Web Audio Recording:** Stream, process, and analyze voice inputs directly from the browser (up to 5 seconds of audio).
-*   🧠 **Deep Learning Audio Classification:** Extracts 96 Mel Spectrogram bands and 40 MFCC bands (136 total features) using `librosa`, feeding into a custom-trained TensorFlow/Keras CNN classifier.
-*   💬 **Multimodal Correction Loop:** Leverages browser-level speech-to-text (Web Speech API) to transcribe voice inputs. The backend applies a keyword-based sentiment analyzer to cross-reference and correct audio predictions when model confidence is low or in case of direct contradictions.
-*   🎵 **Contextual YouTube Music Playlists:** Plays curated playlists (e.g., chill lofi, stress relief, upbeat hits) fetched live from the YouTube API (with local JSON caching to protect API quotas).
-*   🧘 **Mindfulness Action Recommendations:** Displays dynamic therapeutic recommendations for each mood state (e.g., box breathing for anxiety, step-away alerts for anger, productivity pushes for neutral/balanced states).
-*   🌌 **Futuristic Cyberpunk Theme:** Designed with a neon-glowing cyber-style interface using `Orbitron` and `Share Tech Mono` fonts, featuring customized wave visuals and status boards mapping to the current active emotion.
+MoodWave listens to a short voice clip and predicts one of six emotion labels. When the audio prediction is uncertain, a keyword check can use the transcript to resolve specific disagreements. The app then suggests an activity and music for the final label.
 
----
+[![Live MoodWave interface with a microphone, waveform and Start Analysis button](docs/moodwave-live.jpg)](https://huggingface.co/spaces/Atharv-Parth/Emotion-Detection-System)
 
-## ⚙️ How It Works (Pipeline)
+## One sentence, two deliveries
 
-```
-[User Speech (Mic)] ──────────────────► [Web Speech API (Text)]
-          │                                     │
-          ▼ (Web Audio API)                     ▼
-    [Audio Buffer]                     [Keyword Sentiment Analysis]
-          │                                     │
-          ▼ (POST Request)                      │
-  [FastAPI Backend]                             │
-          │                                     │
-          ├─► Resample to 22.05kHz              │
-          ├─► Trim silence (30dB)               │
-          ├─► Extract Mel Spectrogram + MFCC    │
-          └─► CNN Model Prediction ─────────────┼─► [Emotion Correction Logic]
-                                                │          │
-                                                │          ▼
-                                                └────► [Final Emotion]
-                                                           │
-                                            ┌──────────────┴──────────────┐
-                                            ▼                             ▼
-                              [Mindfulness Recommendation]      [YouTube Music Player]
+1. [Open MoodWave](https://huggingface.co/spaces/Atharv-Parth/Emotion-Detection-System), select **Start Analysis** and allow microphone access.
+2. Say **“I finally finished it”** in a flat voice. Keep the clip under five seconds.
+3. Repeat the sentence with excitement. Compare the label, activity and music suggestions.
+
+Keeping the words the same lets you explore how vocal delivery affects the result. A label may stay the same across both takes.
+
+> Use a non-sensitive phrase. The browser sends audio samples and any available transcript to the backend. Speech recognition support varies by browser. Treat the label as a model prediction, never as a diagnosis or proof of how someone feels.
+
+## From speech to a label
+
+```mermaid
+flowchart TD
+    A[Browser microphone] --> B[Audio samples]
+    A --> C[Optional transcript]
+    B --> D[Mel features and MFCCs]
+    D --> E[CNN class scores]
+    C --> F[Keyword matching]
+    E --> G{Correction rules}
+    F --> G
+    G --> H[Final emotion label]
+    H --> I[Suggested activity]
+    H --> J[Music recommendations]
+    style A fill:#102344,color:#e1f5ff,stroke:#60cfff
+    style H fill:#b9fc7a,color:#10192f,stroke:#76bd44
 ```
 
----
+**Six audio classes**　 😠 Angry · 🤢 Disgust · 😨 Fear · 😄 Happy · 😐 Neutral · 😢 Sad
 
-## 🛠️ Technology Stack
+### When can words change the result?
 
-*   **Frontend:** HTML5, CSS3 Custom Properties (Vanilla CSS), Web Audio API, HTML5 Canvas Visualizer, Web Speech API (Speech Recognition).
-*   **Backend:** Python 3.11, FastAPI, Uvicorn, TensorFlow / Keras, Librosa, NumPy, Pydantic, Google API Client.
-*   **Deployment:** Docker, Hugging Face Spaces.
+The [backend](api.py) keeps the CNN label whenever its top score exceeds **35%**. At or below that threshold, only a predefined contradiction can change the label. A neutral or missing transcript leaves the audio prediction alone.
 
----
+**Illustrative examples of the correction logic**
 
-## 📁 Repository Structure
+| CNN label | Top score | Keyword label | Final label | Reason |
+|---|---:|---|---|---|
+| Angry | 32% | Happy | **Happy** | The rules recognize this contradiction. |
+| Angry | 42% | Happy | **Angry** | The audio score exceeds 35%. |
+| Angry | 32% | Neutral | **Angry** | The transcript offers no override. |
 
+The confidence value belongs to the original audio prediction. If a rule changes the label, the API still returns the original score.
+
+<details>
+<summary><b>Why five seconds of recording become three seconds of audio</b></summary>
+
+The [browser](moodwave.html) captures up to five seconds. The [preprocessor](api.py) resamples to 22,050 Hz, trims quiet edges and subtracts the mean. It keeps the middle three seconds of longer clips and pads shorter clips with zeros.
+
+| Stage | Output |
+|---|---|
+| Fixed waveform | 66,150 samples |
+| Log-Mel spectrogram | 96 frequency bands |
+| Mel-frequency cepstral coefficients | 40 coefficients |
+| Combined features | 136 values per frame, padded or cropped to 150 frames |
+| Normalized CNN input | `(1, 150, 136, 1)` |
+
+</details>
+
+## Run locally
+
+Use Python 3.11 and the bundled model files in [saved_model/](saved_model/).
+
+```bash
+git clone https://github.com/Kris-Zar/Emotion-Detection-System-.git moodwave
+cd moodwave
+python -m venv .venv
 ```
-├── api.py                   # FastAPI backend server & ML preprocessing
-├── moodwave.html            # Futuristic interactive frontend UI
-├── requirements.txt         # Python dependency specification
-├── Dockerfile               # Containerization configuration
-├── yt_cache.json            # Local JSON cache for YouTube search queries
-└── saved_model/             # Pre-trained models and preprocessing metadata
-    ├── emotion_model.keras  # Saved Keras model (preferred format)
-    ├── emotion_model.h5     # Legacy model format backup
-    ├── encoder.pkl          # Target label categorical encoder
-    └── norm.pkl             # Global dataset mean and std for feature normalization
+
+Activate with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell.
+
+```bash
+python -m pip install -r requirements.txt
+python -m uvicorn api:app --host 127.0.0.1 --port 7860
 ```
 
----
+Open [MoodWave](http://127.0.0.1:7860) or check [model health](http://127.0.0.1:7860/health). For fresh YouTube searches, set the optional `YOUTUBE_API_KEY` environment variable before starting the server. Without a key, music availability depends on cached results.
 
-## ⚡ Local Setup and Execution
+<details>
+<summary><b>Run with Docker</b></summary>
 
-### Prerequisites
-Make sure you have python 3.11+ installed.
+```bash
+docker build -t moodwave .
+docker run --rm -p 127.0.0.1:7860:7860 -e YOUTUBE_API_KEY moodwave
+```
 
-1. **Clone the Repository:**
-   ```bash
-   git clone https://github.com/your-username/Emotion-Detection-System.git
-   cd Emotion-Detection-System
-   ```
+The [Dockerfile](Dockerfile) installs FFmpeg and libsndfile along with the Python dependencies.
 
-2. **Create a Virtual Environment:**
-   ```bash
-   python -m venv venv
-   # On Windows:
-   venv\Scripts\activate
-   # On macOS/Linux:
-   source venv/bin/activate
-   ```
+</details>
 
-3. **Install Dependencies:**
-   ```bash
-   pip install --upgrade pip
-   pip install -r requirements.txt
-   ```
+## API guide
 
-4. **Set Up Environment Variables:**
-   Create an environment variable for your YouTube API key:
-   ```bash
-   # On Windows (CMD):
-   set YOUTUBE_API_KEY=your_youtube_api_key_here
-   # On Windows (PowerShell):
-   $env:YOUTUBE_API_KEY="your_youtube_api_key_here"
-   # On macOS/Linux:
-   export YOUTUBE_API_KEY="your_youtube_api_key_here"
-   ```
-   *Note: If no API key is specified, the system will load songs from the local `yt_cache.json` or fallback to an empty selection safely without crashing.*
+| Endpoint | Purpose |
+|---|---|
+| `GET /` | Serve the recording interface |
+| `GET /health` | Inspect model status and class labels |
+| `POST /predict` | Submit `signal` as an array of audio samples, `sample_rate` in Hz and optional `text` |
 
-5. **Run the FastAPI Server:**
-   ```bash
-   uvicorn api:app --reload --host 127.0.0.1 --port 7860
-   ```
+Open the [interactive API docs](http://127.0.0.1:7860/docs) while the server is running. Compare `audio_emotion` and `emotion` to see whether the text rule changed a prediction. Check `debug_error` first because inference failures can return a default Neutral label.
 
-6. **Access the App:**
-   Open your browser and navigate to `http://127.0.0.1:7860`.
+## Team
 
----
+| Contributor | Contribution |
+|---|---|
+| [Atharva Shukla](https://github.com/atharvshukla76) | Audio preprocessing, CNN training and backend inference |
+| [Parth Saxena](https://github.com/Kris-Zar) | Frontend design, browser audio integration and repository maintenance |
 
-## 🐳 Running with Docker
-
-You can run the application locally inside a container to replicate production environments (such as Hugging Face Spaces).
-
-1. **Build the Docker Image:**
-   ```bash
-   docker build -t moodwave-app .
-   ```
-
-2. **Run the Container:**
-   ```bash
-   docker run -p 7860:7860 -e YOUTUBE_API_KEY="your_youtube_api_key" moodwave-app
-   ```
-
-3. **Access the Container:**
-   Open your browser at `http://localhost:7860`.
-
----
-
-## 🧠 Model & Preprocessing Deep-Dive
-
-### Acoustic Preprocessing Pipeline
-1.  **Resampling:** Audio signal is resampled to a consistent `22,050 Hz`.
-2.  **Silence Trimming:** Silence is trimmed from the start and end of the audio using a custom energy-based threshold of `30 dB`.
-3.  **Normalization:** The signal is zero-centered (`y - mean(y)`).
-4.  **Duration Fix:** The audio is padded or cropped to exactly `3.0 seconds` (66,150 samples).
-5.  **Feature Extraction:** 
-    *   **Mel Spectrogram:** 96 bands, FFT window = 2048, hop length = 512.
-    *   **MFCCs:** 40 coefficients.
-    *   These features are concatenated along the feature dimension to form a matrix of shape `(136, 150)`.
-6.  **Model Reshaping:** The matrix is transposed to shape `(150, 136)`, expanded to a single-channel shape `(150, 136, 1)`, normalized via parameters from `norm.pkl`, and reshaped to `(1, 150, 136, 1)` for TensorFlow execution.
-
-### Multimodal Sentiment Correction Rule
-To overcome speech emotion classification ambiguities (e.g., a sad voice reading happy words), MoodWave employs a rule-based override:
-*   If the audio classification confidence is <= 35% and a strong sentiment (Happy, Angry, Sad, Fear, Disgust) is expressed in text, the text sentiment takes priority.
-*   If direct contradictions are found (e.g., text sentiment is `Happy` but audio classifier predicts `Angry`/`Disgust`, or text is negative/stressed but audio predicts `Happy`), the model adjusts the output class accordingly.
-
----
-
-## 🎨 Emotion Configurations
-
-| Emotion | UI Color | YouTube Playlist Query | Therapeutic Directive |
-|:---:|:---:|---|---|
-| **Angry** 🔴 | `#FF3366` | "calm stress relief music" | Pause before reacting. Deep breathing. Walk away. |
-| **Sad** 🔵 | `#6699FF` | "sad emotional hindi songs" | Talk to someone. Journal thoughts. Uplifting music. |
-| **Happy** 🟡 | `#FFD700` | "happy upbeat party songs" | Harness energy productively. Share positivity. |
-| **Fear** 🟣 | `#CC44FF` | "relaxing meditation music" | Slow breathing. Break down problems. Stay grounded. |
-| **Disgust** 🟢 | `#44FF88` | "lofi chill beats" | Reset environment. Shift focus away from trigger. |
-| **Neutral** 🌐 | `#00C8FF` | "focus instrumental music" | High productivity state. Deep work. Minimize distraction. |
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please open an issue or submit a pull request if you want to add new features, fix bugs, or optimize model accuracy.
-
----
-## 👥 Authors
- 
-| Role | Name |
-|------|------|
-| 🧠 Backend & Model Training | **Atharva Shukla** |[@Atharv Shukla](https://github.com/atharvshukla76)
-| 🎨 Frontend Creation and Integration + Repo Maintainer | **Parth Saxena** |[@Parth Saxena](https://github.com/Kris-Zar)
- 
-### 🧠 Atharva Shukla
-Responsible for the core machine learning pipeline — including data preprocessing, CNN model architecture design, training on the FER-2013 dataset, and backend inference logic.
- 
-### 🎨 Parth Saxena
-Responsible for the frontend interface, and connecting the trained model with the detection pipeline for a seamless end-to-end experience.
-
+[Launch MoodWave](https://huggingface.co/spaces/Atharv-Parth/Emotion-Detection-System) · [Report an issue](https://github.com/Kris-Zar/Emotion-Detection-System-/issues)
